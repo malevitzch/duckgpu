@@ -1,4 +1,6 @@
+import tensor as tensor;
 fun main() = {
     print("Welcome to the duck zone");
+    let t = tensor.Tensor[i32];
     return 0;
 }

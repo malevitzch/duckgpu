@@ -1,0 +1,6 @@
+template(T: type)
+class Tensor {
+    # Use list here instead of this
+    size: u64;
+    data: cptr T;
+}
