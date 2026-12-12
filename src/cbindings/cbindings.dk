@@ -1,9 +1,10 @@
 extern("C") {
     fundecl gpualloc(size: u64) -> cptr u8;
     fundecl gpucalloc(num: u64, size: u64) -> cptr u8;
+    fundecl gpufree(gpu_ptr: cptr u8) -> bool;
 
-    fundecl copy_from_gpu_to_host(host_ptr: cptr u8, gpu_ptr: cptr u8, size: u64) -> cptr u8;
-    fundecl copy_from_host_to_gpu(host_ptr: cptr u8, gpu_ptr: cptr u8, size: u64) -> cptr u8;
-    fundecl copy_from_gpu_to_gpu(gpu_dest_ptr: cptr u8, gpu_src_ptr: cptr u8, size: u64) -> cptr u8;
+    fundecl copy_from_gpu_to_host(host_ptr: cptr u8, gpu_ptr: cptr u8, size: u64) -> bool;
+    fundecl copy_from_host_to_gpu(host_ptr: cptr u8, gpu_ptr: cptr u8, size: u64) -> bool;
+    fundecl copy_from_gpu_to_gpu(gpu_dest_ptr: cptr u8, gpu_src_ptr: cptr u8, size: u64) -> bool;
 
 }
