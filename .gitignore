@@ -1,2 +1,4 @@
 .duck_build
 build/
+/examples/basic/quackfreeze.json
+/quackfreeze.json

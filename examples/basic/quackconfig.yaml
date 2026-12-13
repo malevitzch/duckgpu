@@ -1,0 +1,7 @@
+metadata:
+  name: duckgpu-example
+  version: '1.0.0'
+dependencies:
+  duckgpu:
+    source:
+      path: ../..

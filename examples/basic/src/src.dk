@@ -1,0 +1,10 @@
+import duckgpu.gpuarray;
+
+fun main() -> i64 = {
+    let result = gpuarray.GPUArray[i32].make(4u64);
+    match (result) {
+        case array: gpuarray.GPUArray[i32] = print("GPU array allocated");
+        case _ = print("GPU allocation failed");
+    };
+    return 0;
+}

@@ -1,12 +1,34 @@
-import cbindings;
+import duckgpu.cbindings;
 template(T: type)
 # PROBLEM: You cannot disable the default constructor
 # so people can construct invalid objects?
 class GPUArray {
-    private size: u64;
-    private data: cptr T;
-    public global fun make(size: u64) -> GPUArray | () = {
+    private _size: u64;
+    private _data: manyptr T;
+    public global fun make(size: u64) -> gpuArrayType[T]() | () = {
         let mem = cbindings.gpualloc(size);
-        return mem;
+        if (mem as u64 == 0u64) {
+            return ();
+        }
+
+        var arr: gpuArrayType[T]();
+        arr._size = size;
+        arr._data = mem as manyptr T;
+
+        return arr;
+    }
+
+    public GPUArray.destroy() = {
+        cbindings.gpufree(_data as cptr u8);
+    }
+
+    public fun copy_to_cpu(target: cptr T) -> cptr T | () = {
+
+    }
+    public fun copy_to_cpu() -> cptr T | () = {
+
     }
 }
+
+template(T: type)
+fun gpuArrayType() -> type = GPUArray[T];
