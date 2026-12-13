@@ -1,0 +1,12 @@
+import cbindings;
+template(T: type)
+# PROBLEM: You cannot disable the default constructor
+# so people can construct invalid objects?
+class GPUArray {
+    private size: u64;
+    private data: cptr T;
+    public global fun make(size: u64) -> GPUArray | () = {
+        let mem = cbindings.gpualloc(size);
+        return mem;
+    }
+}

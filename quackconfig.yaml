@@ -1,3 +1,5 @@
 metadata:
   name: duckgpu
   version: '1.0.0'
+  external-libs:
+    - duckgpubind

@@ -1,6 +1,18 @@
+import cbindings;
+
 template(T: type)
 class Tensor {
     # Use list here instead of this
-    size: u64;
-    data: cptr T;
+    private size: u64;
+    private data: cptr T;
+
+    public global fun make(size: u64) -> Tensor | () = {
+        let mem = cbindings.gpualloc(size);
+        return mem;
+    }
+
+    Tensor.destroy() = {
+
+    }
 }
+
