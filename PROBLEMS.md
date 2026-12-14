@@ -13,3 +13,5 @@ The list:
 - Is there a rust Self equivalent for the current type? Writing helper function to return templated type is a weird workaround
 - Ambiguity between function arguments and class fields. This also affects global functions, and that's definitely random
 - Giving duck -rpath
+- C rebuild on external bindings update
+- size_of...

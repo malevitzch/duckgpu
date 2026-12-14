@@ -1,10 +1,36 @@
 import duckgpu.gpuarray;
 
-fun main() -> i64 = {
-    let result = gpuarray.GPUArray[i32].make(4u64);
-    match (result) {
-        case array: gpuarray.GPUArray[i32] = print("GPU array allocated");
-        case _ = print("GPU allocation failed");
+fun allocation_failed() -> i64 = {
+    print("GPU allocation or upload failed");
+    return 1;
+}
+
+fun check(array: ref gpuarray.GPUArray[i32], input: ref i32[4]) -> i64 = {
+    var output: i32[4];
+    let copied = array.copy_to_cpu(ptrof output[0] as cptr i32 as manyptr i32);
+    let ok = match (copied) {
+        case _: cptr i32 = true;
+        case _ = false;
     };
+    if (not ok) { print("GPU download failed"); return 1; }
+    var i = 0i64;
+    while (i < 4) {
+        if (input[i] != output[i]) { print("GPU round trip mismatch"); return 1; }
+        i = i + 1;
+    }
+    print("GPU round trip passed");
     return 0;
+}
+
+fun main() -> i64 = {
+    var input: i32[4];
+    input[0] = 3i32;
+    input[1] = -7i32;
+    input[2] = 42i32;
+    input[3] = 123i32;
+    let result = gpuarray.GPUArray[i32].make(4u64, ptrof input[0] as cptr i32 as manyptr i32);
+    return match (result) {
+        case array: gpuarray.GPUArray[i32] = check(&array, &input);
+        case _ = allocation_failed();
+    };
 }

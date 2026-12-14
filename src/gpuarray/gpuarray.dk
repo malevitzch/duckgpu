@@ -1,4 +1,6 @@
 import duckgpu.cbindings;
+import core.builtins;
+
 template(T: type)
 # PROBLEM: You cannot disable the default constructor
 # so people can construct invalid objects?
@@ -6,8 +8,30 @@ class GPUArray {
     private _size: u64;
     private _data: manyptr T;
     public global fun make(size: u64) -> gpuArrayType[T]() | () = {
-        let mem = cbindings.gpualloc(size);
+        const ELEMENT_SIZE = builtins.size_of(T) as u64;
+        let mem = cbindings.gpualloc(size * ELEMENT_SIZE);
         if (mem as u64 == 0u64) {
+            return ();
+        }
+
+        var arr: gpuArrayType[T]();
+        arr._size = size;
+        arr._data = mem as manyptr T;
+
+        return arr;
+    }
+
+    public global fun make(size: u64, data: manyptr T) -> gpuArrayType[T]() | () = {
+        const ELEMENT_SIZE = builtins.size_of(T) as u64; # This is needed to be compile-time explicitly
+        let mem = cbindings.gpualloc(size * ELEMENT_SIZE);
+        if (mem as u64 == 0u64) {
+            return ();
+        }
+
+
+        let result = cbindings.copy_from_host_to_gpu(data as cptr u8, mem as cptr u8, size * UPLOAD_ELEMENT_SIZE);
+        if (not result) {
+            cbindings.gpufree(mem as cptr u8);
             return ();
         }
 
@@ -22,11 +46,18 @@ class GPUArray {
         cbindings.gpufree(_data as cptr u8);
     }
 
-    public fun copy_to_cpu(target: cptr T) -> cptr T | () = {
-
+    public fun copy_to_cpu(target: manyptr T) -> cptr T | () = {
+        const DOWNLOAD_ELEMENT_SIZE = builtins.size_of(T) as u64;
+        let result = cbindings.copy_from_gpu_to_host(target as cptr u8, _data as cptr u8, _size * DOWNLOAD_ELEMENT_SIZE);
+        if (not result) {
+            return ();
+        }
+        return target as cptr T;
     }
-    public fun copy_to_cpu() -> cptr T | () = {
 
+    public fun copy_to_cpu() -> cptr T | () = {
+        let target = cbindings.cpualloc(_size * sizeof(T)) as manyptr T;
+        return self.copy_to_cpu(target);
     }
 }
 
