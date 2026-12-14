@@ -29,7 +29,7 @@ class GPUArray {
         }
 
 
-        let result = cbindings.copy_from_host_to_gpu(data as cptr u8, mem as cptr u8, size * UPLOAD_ELEMENT_SIZE);
+        let result = cbindings.copy_from_host_to_gpu(data as cptr u8, mem as cptr u8, size * ELEMENT_SIZE);
         if (not result) {
             cbindings.gpufree(mem as cptr u8);
             return ();
@@ -58,6 +58,10 @@ class GPUArray {
     public fun copy_to_cpu() -> cptr T | () = {
         let target = cbindings.cpualloc(_size * sizeof(T)) as manyptr T;
         return self.copy_to_cpu(target);
+    }
+
+    public fun raw_ptr() -> cptr u8 = {
+        return _data as cptr u8;
     }
 }
 
