@@ -5,7 +5,7 @@ This is a list of things that I could use here but duckling either doesn't allow
 The list:
 
 - Private packages
-- Disablign default constructors
+- Disabling default constructors
 - Calling duck with a different build directory
 - Duck clean
 - Idiomatic nullptr?
@@ -15,3 +15,4 @@ The list:
 - Giving duck -rpath
 - C rebuild on external bindings update
 - size_of...
+- cptr u8 as convention (as opposed to cptr void or something)
