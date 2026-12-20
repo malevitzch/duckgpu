@@ -6,7 +6,7 @@ class Tensor {
     private size: u64;
     private data: cptr T;
 
-    public global fun make(size: u64) -> Tensor | () = {
+    public global fun make(size: u64) -> ?Tensor = {
         let mem = cbindings.gpualloc(size);
         return mem;
     }
