@@ -8,3 +8,8 @@ metadata:
     - rt
     - pthread
     - dl
+profiles:
+  dev:
+    incremental: false
+  test:
+    incremental: false

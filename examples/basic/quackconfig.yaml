@@ -5,3 +5,8 @@ dependencies:
   duckgpu:
     source:
       path: ../..
+profiles:
+  dev:
+    incremental: false
+  test:
+    incremental: false
