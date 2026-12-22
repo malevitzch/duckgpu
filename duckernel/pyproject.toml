@@ -1,0 +1,6 @@
+[project]
+name = "duckernel"
+version = "0.1.0"
+description = "Duckling CUDA kernel preprocessor"
+requires-python = ">=3.10"
+dependencies = ["lark>=1.1"]

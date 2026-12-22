@@ -2,3 +2,8 @@
 build/
 /examples/basic/quackfreeze.json
 /quackfreeze.json
+
+duckernel/*
+!duckernel/grammar.lark
+!duckernel/pyproject.toml
+!duckernel/translate.py
