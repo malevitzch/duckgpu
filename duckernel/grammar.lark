@@ -5,7 +5,9 @@ block: "{" statement* "}"
 
 args: [decl ("," decl)*]
 decl: NAME ":" type
-type: NAME
+?type: "ptr" type     -> ptr_type
+     | "manyptr" type -> manyptr_type
+     | NAME           -> named_type
 
 ?statement: var_decl
           | if_stmt
@@ -14,6 +16,7 @@ type: NAME
 
 var_decl: "var" NAME ":" type "=" expr ";"
 store_stmt: "store" "(" expr "," expr "," expr ")" ";"
+          | NAME "." "store" "(" expr "," expr ")" ";" -> method_store
 if_stmt: "if" "(" expr ")" block ("else" "if" "(" expr ")" block)* ["else" block]
 while_stmt: "while" "(" expr ")" block
 
@@ -32,6 +35,7 @@ while_stmt: "while" "(" expr ")" block
         | product "/" atom -> div
         | atom
 ?atom: "load" "(" expr "," expr ")" -> load
+     | NAME "." "load" "(" expr ")" -> method_load
      | NAME     -> variable
      | NUMBER   -> number
      | "(" expr ")"
