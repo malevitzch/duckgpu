@@ -2,6 +2,7 @@ import argparse
 import hashlib
 import re
 from pathlib import Path
+from textwrap import indent
 
 from lark import Lark, Transformer
 
@@ -22,7 +23,21 @@ class CudaEmitter(Transformer):
         self.path = path
 
     def named_type(self, children):
-        return {"f32": "float", "u32": "unsigned int", "i32": "int"}[str(children[0])]
+        type_mappings = {
+            "i8": "int8_t",
+            "i16": "int16_t",
+            "i32": "int32_t",
+            "i64": "int64_t",
+            "u8": "uint8_t",
+            "u16": "uint16_t",
+            "u32": "uint32_t",
+            "u64": "uint64_t",
+            "f16": "__half",
+            "f32": "float",
+            "f64": "double",
+            "bool": "bool",
+        }
+        return type_mappings[str(children[0])]
 
     def ptr_type(self, children):
         return f"{children[0]}*"
@@ -39,7 +54,9 @@ class CudaEmitter(Transformer):
 
     def kernel(self, children):
         name, args, block = children
-        return f"__global__ void {mangle(self.path, str(name))}({args}) {block}"
+        body = "\tint idx = threadIdx.x + blockDim.x * blockIdx.x;"
+        body += "\n" + block
+        return f"__global__ void {mangle(self.path, str(name))}({args}) {{\n{body}\n}}"
 
     def start(self, children):
         return "\n\n".join(children)
@@ -54,9 +71,41 @@ class CudaEmitter(Transformer):
         left, right = children
         return f"({left} + {right})"
 
+    def sub(self, children):
+        left, right = children
+        return f"({left} - {right})"
+
     def mul(self, children):
         left, right = children
         return f"({left} * {right})"
+
+    def div(self, children):
+        left, right = children
+        return f"({left} / {right})"
+
+    def eq(self, children):
+        left, right = children
+        return f"({left} == {right})"
+
+    def ne(self, children):
+        left, right = children
+        return f"({left} != {right})"
+
+    def lt(self, children):
+        left, right = children
+        return f"({left} < {right})"
+
+    def le(self, children):
+        left, right = children
+        return f"({left} <= {right})"
+
+    def gt(self, children):
+        left, right = children
+        return f"({left} > {right})"
+
+    def ge(self, children):
+        left, right = children
+        return f"({left} >= {right})"
 
     def load(self, children):
         ptr, index = children
@@ -70,8 +119,26 @@ class CudaEmitter(Transformer):
 
     method_store = store_stmt
 
+    def var_decl(self, children):
+        name, type_, value = children
+        return f"{type_ or 'auto'} {name} = {value};"
+
+    def while_stmt(self, children):
+        condition, body = children
+        return f"while ({condition}) {{\n{body}\n}}"
+
+    def if_stmt(self, children):
+        condition, body, *rest = children
+        result = f"if ({condition}) {{\n{body}\n}}"
+        otherwise = rest.pop()
+        for i in range(0, len(rest), 2):
+            result += f" else if ({rest[i]}) {{\n{rest[i + 1]}\n}}"
+        if otherwise is not None:
+            result += f" else {{\n{otherwise}\n}}"
+        return result
+
     def block(self, children):
-        return "{\n\t" + "\n\t".join(children) + "\n}"
+        return indent("\n".join(children), "\t")
 
 
 def mangle(path: Path, kernel_name: str) -> str:
@@ -139,7 +206,9 @@ def main():
     cuda_output_file = args.cuda_output_file
     prefix = args.prefix
 
-    cuda_output_file.write_text("")
+    cuda_output_file.write_text(
+        "#include <stdint.h>\n#include <cuda_runtime.h>\n#include <cuda_fp16.h>\n\n"
+    )
 
     crawl(source_dir, output_dir)
 

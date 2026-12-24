@@ -14,7 +14,7 @@ decl: NAME ":" type
           | while_stmt
           | store_stmt
 
-var_decl: "var" NAME ":" type "=" expr ";"
+var_decl: "var" NAME [":" type] "=" expr ";"
 store_stmt: "store" "(" expr "," expr "," expr ")" ";"
           | NAME "." "store" "(" expr "," expr ")" ";" -> method_store
 if_stmt: "if" "(" expr ")" block ("else" "if" "(" expr ")" block)* ["else" block]
