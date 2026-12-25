@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import re
+import shutil
 from pathlib import Path
 from textwrap import indent
 
@@ -11,52 +12,87 @@ output_dir: Path
 cuda_output_file: Path
 prefix: str
 
-cuda_kernels: dict[str, str] = {}
-
-
 trunk: list[str] = []
+
+type_pairs = [
+    ("i8", "int8_t"),
+    ("i16", "int16_t"),
+    ("i32", "int32_t"),
+    ("i64", "int64_t"),
+    ("u8", "uint8_t"),
+    ("u16", "uint16_t"),
+    ("u32", "uint32_t"),
+    ("u64", "uint64_t"),
+    ("f16", "__half"),
+    ("f32", "float"),
+    ("f64", "double"),
+    ("bool", "bool"),
+]
+duck_to_c_types = {duck: c for duck, c in type_pairs}
+c_to_duck_types = {c: duck for duck, c in type_pairs}
+
+
+def duck_to_c_type(type_: str) -> str:
+    parts = type_.split()
+    if not parts or any(part not in ("ptr", "manyptr", "cptr") for part in parts[:-1]):
+        raise ValueError(f"Invalid Duckling type: {type_}")
+    base = duck_to_c_types.get(parts[-1], parts[-1])
+    return base + "*" * (len(parts) - 1)
+
+
+def c_to_duck_type(type_: str) -> str:
+    parts = type_.strip().split("*")
+    base = parts[0].strip()
+    if not base or any(part.strip() for part in parts[1:]):
+        raise ValueError(f"Unsupported C type: {type_}")
+    return "cptr " * (len(parts) - 1) + c_to_duck_types.get(base, base)
 
 
 class CudaEmitter(Transformer):
     def __init__(self, path: Path):
         super().__init__()
         self.path = path
+        self.kernels = []
 
     def named_type(self, children):
-        type_mappings = {
-            "i8": "int8_t",
-            "i16": "int16_t",
-            "i32": "int32_t",
-            "i64": "int64_t",
-            "u8": "uint8_t",
-            "u16": "uint16_t",
-            "u32": "uint32_t",
-            "u64": "uint64_t",
-            "f16": "__half",
-            "f32": "float",
-            "f64": "double",
-            "bool": "bool",
-        }
-        return type_mappings[str(children[0])]
+        return str(children[0])
 
     def ptr_type(self, children):
-        return f"{children[0]}*"
+        return f"ptr {children[0]}"
 
     def manyptr_type(self, children):
-        return f"{children[0]}*"
+        return f"manyptr {children[0]}"
+
+    def cptr_type(self, children):
+        return f"cptr {children[0]}"
 
     def decl(self, children):
         name, type_ = children
-        return f"{type_} {name}"
+        return str(name), type_
 
     def args(self, children):
-        return ", ".join(child for child in children if child is not None)
+        return [child for child in children if child is not None]
 
     def kernel(self, children):
         name, args, block = children
-        body = "\tint idx = threadIdx.x + blockDim.x * blockIdx.x;"
+        if any(arg_name in ("len", "idx") for arg_name, _ in args):
+            raise ValueError("Kernel parameters cannot be named len or idx")
+        params = ", ".join(
+            [f"{duck_to_c_type(type_)} {arg_name}" for arg_name, type_ in args] + ["uint32_t len"]
+        )
+        call_args = ", ".join([arg_name for arg_name, _ in args] + ["len"])
+        body = "\tuint32_t idx = threadIdx.x + blockDim.x * blockIdx.x;\n\tif (idx >= len) return;"
         body += "\n" + block
-        return f"__global__ void {mangle(self.path, str(name))}({args}) {{\n{body}\n}}"
+        kername = mangle(self.path, str(name))
+        self.kernels.append((str(name), kername, args))
+        return (
+            f"__global__ void {kername}({params}) {{\n{body}\n}}\n\n"
+            f'extern "C" void {kername}_launch({params}) {{\n'
+            f"\tif (len == 0) return;\n"
+            f"\tuint32_t blocks = 1 + (len - 1) / 1024;\n"
+            f"\t{kername}<<<blocks, 1024>>>({call_args});\n"
+            f"}}"
+        )
 
     def start(self, children):
         return "\n\n".join(children)
@@ -121,7 +157,7 @@ class CudaEmitter(Transformer):
 
     def var_decl(self, children):
         name, type_, value = children
-        return f"{type_ or 'auto'} {name} = {value};"
+        return f"{duck_to_c_type(type_) if type_ else 'auto'} {name} = {value};"
 
     def while_stmt(self, children):
         condition, body = children
@@ -153,8 +189,10 @@ grammar = Path(__file__).with_name("grammar.lark").read_text(encoding="utf-8")
 kernel_parser = Lark(grammar, parser="lalr")
 
 
-def translate_block(block: str, path: Path) -> str:
-    return CudaEmitter(path).transform(kernel_parser.parse(block))
+def translate_block(block: str, path: Path):
+    emitter = CudaEmitter(path)
+    cuda = emitter.transform(kernel_parser.parse(block))
+    return cuda, emitter.kernels
 
 
 dslpatt = re.compile(
@@ -164,22 +202,37 @@ dslpatt = re.compile(
 
 
 def process_file(path: Path, outpath: Path):
-    with path.open() as file, cuda_output_file.open("a") as kernelfile:
-        strfile = file.read()
-        for match in dslpatt.finditer(strfile):
-            body = match.group(1)
-            kernel = translate_block(body, path)
-            kernelfile.write(kernel)
+    source = path.read_text(encoding="utf-8")
+    output = []
+    end = 0
+    with cuda_output_file.open("a", encoding="utf-8") as kernelfile:
+        for match in dslpatt.finditer(source):
+            cuda, kernels = translate_block(match.group(1), path)
+            kernelfile.write(cuda + "\n\n")
+            output.append(source[end:match.start()])
+            for name, mangled, args in kernels:
+                params = ", ".join([f"{arg}: {type_}" for arg, type_ in args] + ["len: u32"])
+                c_params = ", ".join([f"{arg}: {c_to_duck_type(duck_to_c_type(type_))}" for arg, type_ in args] + ["len: u32"])
+                call_args = ", ".join([f"{arg} as {c_to_duck_type(duck_to_c_type(type_))}" if type_.split()[0] in ("ptr", "manyptr", "cptr") else arg for arg, type_ in args] + ["len"])
+                launch = f"{mangled}_launch"
+                output.append(f'extern("C") fundecl {launch}({c_params});\n\nfun {name}({params}) = {{\n    {launch}({call_args});\n}}\n')
+            end = match.end()
+    output.append(source[end:])
+    outpath.parent.mkdir(parents=True, exist_ok=True)
+    outpath.write_text("".join(output), encoding="utf-8")
 
 
 def crawl(cur: Path, cur_out: Path):
     if cur.is_dir():
+        cur_out.mkdir(parents=True, exist_ok=True)
         trunk.append(cur.name)
         for path in cur.iterdir():
             crawl(cur / path.name, cur_out / path.name)
         trunk.pop()
     elif cur.is_file() and cur.suffix == ".dk":
         process_file(cur, cur_out)
+    elif cur.is_file():
+        shutil.copy2(cur, cur_out)
 
 
 def main():
@@ -205,6 +258,9 @@ def main():
     output_dir = args.output_dir
     cuda_output_file = args.cuda_output_file
     prefix = args.prefix
+
+    if output_dir.resolve().is_relative_to(source_dir.resolve()):
+        parser.error("output_dir must be outside source_dir")
 
     cuda_output_file.write_text(
         "#include <stdint.h>\n#include <cuda_runtime.h>\n#include <cuda_fp16.h>\n\n"

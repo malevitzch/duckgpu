@@ -7,6 +7,7 @@ args: [decl ("," decl)*]
 decl: NAME ":" type
 ?type: "ptr" type     -> ptr_type
      | "manyptr" type -> manyptr_type
+     | "cptr" type    -> cptr_type
      | NAME           -> named_type
 
 ?statement: var_decl
