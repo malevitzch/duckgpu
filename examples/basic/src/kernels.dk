@@ -1,0 +1,8 @@
+
+@dsl(duckernel) {
+    kernel increment_kernel(x: manyptr i32, n: i32) = {
+        var cur = x.load(idx);
+        y.store(idx, cur + 1);
+    }
+}
+@enddsl()
