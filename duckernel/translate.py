@@ -91,6 +91,7 @@ class CudaEmitter(Transformer):
             f"\tif (len == 0) return;\n"
             f"\tuint32_t blocks = 1 + (len - 1) / 1024;\n"
             f"\t{kername}<<<blocks, 1024>>>({call_args});\n"
+            f"\tcudaDeviceSynchronize();\n"
             f"}}"
         )
 
@@ -215,7 +216,7 @@ def process_file(path: Path, outpath: Path):
                 c_params = ", ".join([f"{arg}: {c_to_duck_type(duck_to_c_type(type_))}" for arg, type_ in args] + ["len: u32"])
                 call_args = ", ".join([f"{arg} as {c_to_duck_type(duck_to_c_type(type_))}" if type_.split()[0] in ("ptr", "manyptr", "cptr") else arg for arg, type_ in args] + ["len"])
                 launch = f"{mangled}_launch"
-                output.append(f'extern("C") fundecl {launch}({c_params});\n\nfun {name}({params}) = {{\n    {launch}({call_args});\n}}\n')
+                output.append(f'extern("C") fundecl {launch}({c_params});\n\npublic fun {name}({params}) = {{\n    {launch}({call_args});\n}}\n')
             end = match.end()
     output.append(source[end:])
     outpath.parent.mkdir(parents=True, exist_ok=True)

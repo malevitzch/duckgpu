@@ -61,8 +61,16 @@ class GPUArray {
         return self.copy_to_cpu(target);
     }
 
-    public fun raw_ptr() -> cptr u8 = {
+    public fun get_ptr() -> manyptr T = {
+        return _data as manyptr T;
+    }
+
+    public fun c_ptr() -> cptr u8 = {
         return _data as cptr u8;
+    }
+
+    public fun length() -> u64 = {
+        return self._size;
     }
 }
 
