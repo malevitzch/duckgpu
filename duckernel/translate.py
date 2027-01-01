@@ -156,6 +156,25 @@ class CudaEmitter(Transformer):
 
     method_store = store_stmt
 
+    def atomic_ref(self, ptr, index):
+        return (f"cuda::atomic_ref<cuda::std::remove_reference_t<decltype(*{ptr})>, "
+                f"cuda::thread_scope_device>({ptr}[{index}])")
+
+    def atomic_load(self, children):
+        ptr, index = children
+        return f"{self.atomic_ref(ptr, index)}.load(cuda::memory_order_relaxed)"
+
+    def atomic_store_stmt(self, children):
+        ptr, index, value = children
+        return f"{self.atomic_ref(ptr, index)}.store({value}, cuda::memory_order_relaxed);"
+
+    def atomic_add(self, children):
+        ptr, index, value = children
+        return f"{self.atomic_ref(ptr, index)}.fetch_add({value}, cuda::memory_order_relaxed)"
+
+    def atomic_add_stmt(self, children):
+        return f"{children[0]};"
+
     def var_decl(self, children):
         name, type_, value = children
         return f"{duck_to_c_type(type_) if type_ else 'auto'} {name} = {value};"
@@ -264,7 +283,8 @@ def main():
         parser.error("output_dir must be outside source_dir")
 
     cuda_output_file.write_text(
-        "#include <stdint.h>\n#include <cuda_runtime.h>\n#include <cuda_fp16.h>\n\n"
+        "#include <stdint.h>\n#include <cuda_runtime.h>\n#include <cuda_fp16.h>\n"
+        "#include <cuda/atomic>\n#include <cuda/std/type_traits>\n\n"
     )
 
     crawl(source_dir, output_dir)

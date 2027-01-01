@@ -59,7 +59,7 @@ def main():
         lib_dir = temp / 'lib'
         lib_dir.mkdir()
         run([
-            nvcc, '--lib', '-o', lib_dir / 'libduckgpubind.a',
+            nvcc, '--lib', '-arch=sm_60', '-o', lib_dir / 'libduckgpubind.a',
             '-I', rewritten / 'csrc' / 'include',
             rewritten / 'csrc' / 'cuda' / 'gpu_memory.cu', generated_cuda,
         ])

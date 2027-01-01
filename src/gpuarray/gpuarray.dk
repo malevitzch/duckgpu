@@ -110,6 +110,14 @@ class GPUArray {
         return target as cptr T;
     }
 
+    public fun copy_to_cpu(target: cptr T) -> ?(cptr T) = {
+        return self.copy_to_cpu(target as manyptr T);
+    }
+
+    public fun copy_to_cpu(target: ptr T) -> ?(cptr T) = {
+        return self.copy_to_cpu((target as cptr T) as manyptr T);
+    }
+
     public fun copy_to_cpu() -> ?(cptr T) = {
         let target = cbindings.cpualloc(_size * sizeof(T)) as manyptr T;
         return self.copy_to_cpu(target);

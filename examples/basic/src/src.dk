@@ -1,4 +1,4 @@
-import duckgpu.gpuarray;
+import duckgpu.gpuarray.GPUArray;
 import core.panicking;
 import kernels;
 
@@ -19,8 +19,8 @@ fun main() -> i64 = {
     input[2] = 3i32;
     input[3] = 4i32;
 
-    let array = match (gpuarray.GPUArray[i32].make(4u64, ptrof input[0])) {
-        case value: gpuarray.GPUArray[i32] = move value;
+    let array = match (GPUArray[i32].make(4u64, ptrof input[0])) {
+        case value: GPUArray[i32] = move value;
         case _ = {
             print("GPU allocation or upload failed");
             panicking.panic()
