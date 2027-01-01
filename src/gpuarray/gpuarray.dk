@@ -3,26 +3,17 @@ import core.builtins;
 import core.optional;
 
 template(T: type)
-# PROBLEM: You cannot disable the default constructor
-# so people can construct invalid objects?
-class GPUArray {
-    private _size: u64;
-    private _data: manyptr T;
-    public global fun make(size: u64) -> ?gpuArrayType[T]() = {
+namespace helpers {
+    fun allocate_on_gpu(element_count: u64) -> ?(manyptr T) = {
         const ELEMENT_SIZE = builtins.size_of(T) as u64;
-        let mem = cbindings.gpualloc(size * ELEMENT_SIZE);
+        let mem = cbindings.gpualloc(element_count * ELEMENT_SIZE);
         if (mem as u64 == 0u64) {
             return optional.none;
         }
 
-        var arr: gpuArrayType[T]();
-        arr._size = size;
-        arr._data = mem as manyptr T;
-
-        return arr;
+        return mem as manyptr T;
     }
-
-    public global fun make(size: u64, data: manyptr T) -> ?gpuArrayType[T]() = {
+    fun copy_to_gpu(size: u64, from: manyptr T) -> ?(manyptr T) = {
         const ELEMENT_SIZE = builtins.size_of(T) as u64; # This is needed to be compile-time explicitly
         let mem = cbindings.gpualloc(size * ELEMENT_SIZE);
         if (mem as u64 == 0u64) {
@@ -30,16 +21,79 @@ class GPUArray {
         }
 
 
-        let result = cbindings.copy_from_host_to_gpu(data as cptr u8, mem as cptr u8, size * ELEMENT_SIZE);
+        let result = cbindings.copy_from_host_to_gpu(from as cptr u8, mem as cptr u8, size * ELEMENT_SIZE);
         if (not result) {
             cbindings.gpufree(mem as cptr u8);
             return optional.none;
         }
 
+        return mem as manyptr T;
+    }
+}
+
+
+template(T: type)
+# PROBLEM: You cannot disable the default constructor
+# so people can construct invalid objects?
+class GPUArray {
+    private _size: u64;
+    private _data: manyptr T;
+    public global fun make(size: u64) -> ?gpuArrayType[T]() = {
+        var mem: manyptr T;
+        let ok = match (helpers[T].allocate_on_gpu(size)) {
+            case pointer: manyptr T = { mem = pointer; true };
+            case _ = false;
+        };
+        if (not ok) { return optional.none; }
         var arr: gpuArrayType[T]();
         arr._size = size;
-        arr._data = mem as manyptr T;
+        arr._data = mem;
+        return arr;
+    }
 
+    public global fun make(size: u64, data: manyptr T) -> ?gpuArrayType[T]() = {
+        var mem: manyptr T;
+        let ok = match (helpers[T].copy_to_gpu(size, data)) {
+            case pointer: manyptr T = {
+                mem = pointer;
+                true
+            };
+            case _ = false;
+        };
+        if (not ok) {
+            return optional.none;
+        }
+        var arr: gpuArrayType[T]();
+        arr._size = size;
+        arr._data = mem;
+        return arr;
+    }
+
+    public global fun make(size: u64, data: cptr T) -> ?gpuArrayType[T]() = {
+        var mem: manyptr T;
+        let ok = match (helpers[T].copy_to_gpu(size, data as manyptr T)) {
+            case pointer: manyptr T = { mem = pointer; true };
+            case _ = false;
+        };
+        if (not ok) { return optional.none; }
+        var arr: gpuArrayType[T]();
+        arr._size = size;
+        arr._data = mem;
+        return arr;
+    }
+
+    public global fun make(size: u64, data: ptr T) -> ?gpuArrayType[T]() = {
+        var mem: manyptr T;
+        let ok = match (helpers[T].copy_to_gpu(size, (data as cptr T) as manyptr T)) {
+            case pointer: manyptr T = { mem = pointer; true };
+            case _ = false;
+        };
+        if (not ok) {
+            return optional.none;
+        }
+        var arr: gpuArrayType[T]();
+        arr._size = size;
+        arr._data = mem;
         return arr;
     }
 

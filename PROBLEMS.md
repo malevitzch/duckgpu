@@ -16,3 +16,4 @@ The list:
 - C rebuild on external bindings update
 - size_of...
 - cptr u8 as convention (as opposed to cptr void or something)
+- calling a global function from another global function (I couldn't find a way that works). This might be bugged in templated classes

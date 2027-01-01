@@ -1,6 +1,9 @@
 import duckgpu.gpuarray;
+import core.panicking;
 import kernels;
 
+# The kernel gets automatic bounds checks through a "len" variable
+# that you have to pass for kernel launch
 @dsl(duckernel) {
     kernel double_values(data: manyptr i32) = {
         var value = data.load(idx);
@@ -16,33 +19,30 @@ fun main() -> i64 = {
     input[2] = 3i32;
     input[3] = 4i32;
 
-    let result = gpuarray.GPUArray[i32].make(4u64, ptrof input[0] as cptr i32 as manyptr i32);
-    return match (result) {
-        case array: gpuarray.GPUArray[i32] = {
-            double_values(array.get_ptr(), array.length() as u32);
-            kernels.increment_kernel(array.get_ptr(), array.length() as u32);
-
-            var output: i32[4];
-            let copied = array.copy_to_cpu(ptrof output[0] as cptr i32 as manyptr i32);
-            let ok = match (copied) {
-                case _: cptr i32 = true;
-                case _ = false;
-            };
-            if (not ok) {
-                print("GPU download failed");
-                return 1;
-            }
-
-            var i = 0i64;
-            while (i < 4) {
-                print(output[i]);
-                i = i + 1;
-            }
-            0
-        };
+    let array = match (gpuarray.GPUArray[i32].make(4u64, ptrof input[0])) {
+        case value: gpuarray.GPUArray[i32] = move value;
         case _ = {
             print("GPU allocation or upload failed");
-            1
+            panicking.panic()
         };
     };
+
+    double_values(array.get_ptr(), array.length() as u32);
+    kernels.increment_kernel(array.get_ptr(), array.length() as u32);
+
+    var output: i32[4];
+    match (array.copy_to_cpu(ptrof output[0])) {
+        case _: cptr i32 = ();
+        case _ = {
+            print("GPU download failed");
+            panicking.panic()
+        };
+    };
+
+    var i = 0i64;
+    while (i < 4) {
+        print(output[i]);
+        i = i + 1;
+    }
+    return 0;
 }
